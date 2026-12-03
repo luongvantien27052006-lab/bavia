@@ -13,6 +13,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../core/storage/secure_storage.dart';
 
@@ -22,8 +23,26 @@ class DeviceIdService {
 
   String? _cached;
 
+  static const _channel = MethodChannel('mong/device');
+
+  /// Android: ANDROID_ID (không đổi khi gỡ/cài lại app). iOS dùng UUID lưu
+  /// trong Keychain (vẫn còn sau khi cài lại).
+  Future<String?> _androidId() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final v = await _channel.invokeMethod<String>('androidId');
+      // 9774d56d682e549c: giá trị lỗi của vài máy Android 2.2 -> bỏ qua.
+      if (v != null && v.isNotEmpty && v != '9774d56d682e549c') return 'and-$v';
+    } catch (e) {
+      debugPrint('androidId lỗi: $e');
+    }
+    return null;
+  }
+
   Future<String?> get() async {
     if (_cached != null) return _cached;
+    final aid = await _androidId();
+    if (aid != null) return _cached = aid;
     try {
       final store = SecureStorage.instance;
       var id = await store.getDeviceId();
