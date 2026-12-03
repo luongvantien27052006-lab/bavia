@@ -101,7 +101,7 @@ final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final favs = ref.watch(favoritesProvider);
   return async.whenData((list) {
     var out = list;
-    if (selected != null) {
+    if (selected != null && selected != 'Tất cả món') {
       out = out.where((p) => p.category == selected).toList();
     }
     if (query.isNotEmpty) {

@@ -197,6 +197,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             const SizedBox(height: 6),
             _hotStage(hot),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _groupOrderSection(),
+            ),
             const SizedBox(height: 26),
           ],
         ),
@@ -662,6 +667,133 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         fontWeight: FontWeight.w600)),
                 Icon(Icons.chevron_right_rounded,
                     size: 18, color: St.fg(0.85)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ───────────────────── ĐẶT ĐƠN NHÓM ─────────────────────
+
+  /// Khối "Đặt đơn nhóm" ngay dưới Món hot: tạo phòng mới hoặc quay lại
+  /// phòng đang mở (mã phòng + số món đã chọn).
+  Widget _groupOrderSection() {
+    final room = ref.watch(activeGroupRoomProvider).valueOrNull;
+    final hasRoom = room != null;
+
+    Future<void> open() async {
+      final r = room;
+      if (r != null) {
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => GroupRoomScreen(groupId: r.id)));
+      } else {
+        await Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const GroupStartScreen()));
+      }
+      ref.invalidate(activeGroupRoomProvider);
+    }
+
+    Widget step(String n, String label) => Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: St.fill(0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(n,
+                    style: TextStyle(
+                        color: St.fg(),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(label,
+                    maxLines: 2,
+                    style: TextStyle(
+                        color: St.fg(0.78), fontSize: 11.5, height: 1.2)),
+              ),
+            ],
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Đặt đơn nhóm',
+            style: TextStyle(
+                color: St.fg(),
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2)),
+        const SizedBox(height: 10),
+        PressEffect(
+          onTap: open,
+          child: _HeroGlass(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: St.fill(0.18),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(Icons.groups_rounded,
+                          color: St.fg(), size: 26),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              hasRoom
+                                  ? 'Phòng đặt chung đang mở'
+                                  : 'Rủ cả nhóm cùng đặt',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: St.fg(),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5)),
+                          const SizedBox(height: 2),
+                          Text(
+                              room != null
+                                  ? 'Mã ${room.code} · ${room.totalItems} món đã chọn'
+                                  : 'Gộp 1 đơn · chia phí ship · ai cũng tự chọn món',
+                              maxLines: 2,
+                              style: TextStyle(
+                                  color: St.fg(0.78), fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _WhitePill(
+                        label: hasRoom ? 'Vào phòng' : 'Tạo phòng',
+                        onTap: open),
+                  ],
+                ),
+                if (!hasRoom) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      step('1', 'Tạo phòng'),
+                      step('2', 'Gửi mã cho bạn bè'),
+                      step('3', 'Chốt đơn, giao 1 lần'),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

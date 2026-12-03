@@ -26,6 +26,9 @@ import '../group/group_room_screen.dart';
 import '../group/group_start_screen.dart';
 import '../product/product_detail_screen.dart';
 
+/// Mục giả "Tất cả món" ở đầu thanh danh mục (mặc định khi mở Menu).
+const String kAllCategory = 'Tất cả món';
+
 class MenuScreen extends ConsumerWidget {
   const MenuScreen({super.key});
 
@@ -40,15 +43,18 @@ class MenuScreen extends ConsumerWidget {
     final groupId = ref.watch(activeGroupProvider);
 
     final searching = query.isNotEmpty;
-    final effective =
-        selected ?? (categories.isNotEmpty ? categories.first : null);
+    final railCats = [kAllCategory, ...categories];
+    final effective = (selected != null && railCats.contains(selected))
+        ? selected
+        : kAllCategory;
+    final showAll = effective == kAllCategory;
 
     // Màu đầu trang = màu món đầu tiên của danh mục đang xem.
     Color tint = DrinkTint.fallback;
     final all = productsAsync.valueOrNull ?? const <Product>[];
-    if (!searching && effective != null) {
+    if (!searching) {
       for (final p in all) {
-        if (p.category == effective) {
+        if (showAll || p.category == effective) {
           tint = DrinkTint.of(p);
           break;
         }
@@ -113,10 +119,14 @@ class MenuScreen extends ConsumerWidget {
                   final foods =
                       shown.where((p) => isFoodCategory(p.category)).toList();
                   shown = [...drinks, ...foods];
-                } else if (effective != null) {
-                  shown = all.where((p) => p.category == effective).toList();
+                } else if (showAll) {
+                  // Tất cả món: xếp theo thứ tự danh mục (đồ uống trước, đồ ăn sau).
+                  shown = [
+                    for (final c in categories)
+                      ...all.where((p) => p.category == c),
+                  ];
                 } else {
-                  shown = all;
+                  shown = all.where((p) => p.category == effective).toList();
                 }
                 if (favOnly) {
                   shown = shown.where((p) => favs.contains(p.id)).toList();
@@ -127,7 +137,7 @@ class MenuScreen extends ConsumerWidget {
                   children: [
                     if (!searching && categories.length > 1)
                       _CategoryRail(
-                        categories: categories,
+                        categories: railCats,
                         selected: effective,
                         images: catImg,
                         tint: tint,
@@ -143,7 +153,7 @@ class MenuScreen extends ConsumerWidget {
                             ? 'Kết quả tìm kiếm'
                             : (favOnly
                                 ? 'Món yêu thích'
-                                : (effective ?? 'Tất cả món')),
+                                : effective),
                         favOnly,
                       ),
                     ),
@@ -360,11 +370,17 @@ class _CategoryRail extends StatelessWidget {
                           child: SizedBox(
                             width: 50,
                             height: 50,
-                            child: MenuImage(
-                              url: images[c],
-                              size: 50,
-                              fallback: _fallback(),
-                            ),
+                            child: c == kAllCategory
+                                ? Container(
+                                    color: St.fill(0.10),
+                                    child: Icon(Icons.apps_rounded,
+                                        color: St.fg(0.85), size: 24),
+                                  )
+                                : MenuImage(
+                                    url: images[c],
+                                    size: 50,
+                                    fallback: _fallback(),
+                                  ),
                           ),
                         ),
                       ),
