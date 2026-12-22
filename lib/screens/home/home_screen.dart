@@ -134,7 +134,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ref.invalidate(membershipRankProvider);
               ref.invalidate(loyaltyBalanceProvider);
               ref.invalidate(activeGroupRoomProvider);
-              ref.invalidate(latestNewsProvider);
+              ref.invalidate(newsListProvider);
+              ref.invalidate(aboutListProvider);
               ref.invalidate(homeReviewsProvider);
             },
             child: ListView(
@@ -147,11 +148,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 _hero(context, user, hot, activeOrder),
                 const SizedBox(height: 8),
                 _eventsSection(),
-                // Đánh giá tốt của khách (tên/SĐT đã ẩn bớt) — dưới Sự kiện.
-                HomeReviewsSection(
-                  tint: _tint,
-                  onOpenProduct: (p) => _push(ProductDetailScreen(product: p)),
-                ),
+                // Giới thiệu quán — cuối trang, sau Sự kiện.
+                _aboutSection(),
                 const SizedBox(height: 28),
               ],
             ),
@@ -197,6 +195,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             const SizedBox(height: 6),
             _hotStage(hot),
+            // Đánh giá tốt của khách (tên/SĐT đã ẩn bớt) — trên Đặt đơn nhóm.
+            HomeReviewsSection(
+              tint: _tint,
+              onOpenProduct: (p) => _push(ProductDetailScreen(product: p)),
+            ),
             const SizedBox(height: 22),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -761,7 +764,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               hasRoom
                                   ? 'Phòng đặt chung đang mở'
                                   : 'Rủ cả nhóm cùng đặt',
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   color: St.fg(),
@@ -892,6 +895,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           orElse: () => const SizedBox.shrink(),
         );
+  }
+
+  Widget _aboutSection() {
+    final list = ref.watch(aboutListProvider).valueOrNull ?? const [];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 28),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _heroSectionTitle('Về Mọng Fruits',
+              () => _push(const NewsListScreen(about: true))),
+        ),
+        const SizedBox(height: 8),
+        EventCarousel(
+          items: list,
+          tint: _tint,
+          onOpen: (n) => _push(NewsDetailScreen(news: n)),
+        ),
+      ],
+    );
   }
 
   Widget _eventsSection() {

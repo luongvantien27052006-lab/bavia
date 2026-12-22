@@ -31,7 +31,8 @@ class EventCarousel extends StatefulWidget {
 
 class _EventCarouselState extends State<EventCarousel> {
   static const double _infoH = 92;
-  static const double _parallax = 36;
+  // Ảnh bìa có chữ: chỉ trượt nhẹ để không bị cắt mất mép.
+  static const double _parallax = 12;
 
   late final PageController _pc = PageController(
     viewportFraction: widget.items.length > 1 ? 0.86 : 1.0,
@@ -115,7 +116,9 @@ class _EventCarouselState extends State<EventCarousel> {
 
   bool _isNew(NewsModel n) {
     final p = n.publishedAt;
-    return p != null && DateTime.now().difference(p).inDays < 7;
+    return !n.isAbout &&
+        p != null &&
+        DateTime.now().difference(p).inDays < 7;
   }
 
   Widget _card(NewsModel n, double cardW, double imgH, double d) {
@@ -214,7 +217,16 @@ class _EventCarouselState extends State<EventCarousel> {
                                 ),
                               ),
                               const Spacer(),
-                              Row(
+                              if (n.isAbout)
+                                Text(
+                                  n.summary ?? 'Xem thêm',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: St.fg(0.65), fontSize: 12.5),
+                                )
+                              else
+                                Row(
                                 children: [
                                   Icon(Icons.event_rounded,
                                       size: 14,

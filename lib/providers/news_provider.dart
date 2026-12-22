@@ -24,3 +24,11 @@ final newsListProvider = FutureProvider<List<NewsModel>>((ref) async {
 final latestNewsProvider = Provider<AsyncValue<List<NewsModel>>>((ref) {
   return ref.watch(newsListProvider).whenData((l) => l.take(6).toList());
 });
+
+/// Bài giới thiệu quán (quản lý ở POS → Giới thiệu quán trên app).
+final aboutListProvider = FutureProvider<List<NewsModel>>((ref) async {
+  final repo = ref.watch(newsRepositoryProvider);
+  final page = await repo.fetchNews(limit: 20, kind: 'ABOUT');
+  // Server cũ chưa biết 'kind' sẽ trả về tin tức -> lọc cho chắc.
+  return page.items.where((n) => n.isAbout).toList();
+});

@@ -12,7 +12,6 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../services/version_check.dart';
 import '../widgets/new_product_popup.dart';
 import '../widgets/menu_image.dart';
@@ -401,7 +400,6 @@ class _MainShellState extends ConsumerState<MainShell>
       behavior: HitTestBehavior.opaque,
       onTap: () {
         if (_index == i) return;
-        HapticFeedback.selectionClick();
         setState(() => _index = i);
       },
       child: Semantics(

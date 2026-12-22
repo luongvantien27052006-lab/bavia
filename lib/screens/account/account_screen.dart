@@ -25,7 +25,7 @@ import '../notifications/notifications_screen.dart';
 import '../orders/order_history_screen.dart';
 import '../profile/profile_screen.dart';
 import '../referral/referral_screen.dart';
-import '../support/about_store_screen.dart';
+import '../news/news_list_screen.dart';
 import '../support/contact_screen.dart';
 import 'checkin_screen.dart';
 
@@ -123,8 +123,8 @@ class AccountScreen extends ConsumerWidget {
                 _themeSwitch(context, ref),
                 _group('Hỗ trợ & chính sách', [
                   _Item(Icons.storefront_rounded, const Color(0xFFE0607A),
-                      'Về Mọng Fruits', 'Câu chuyện, món nên thử, chỉ đường',
-                      () => go(const AboutStoreScreen())),
+                      'Về Mọng Fruits', 'Câu chuyện, menu, chỉ đường',
+                      () => go(const NewsListScreen(about: true))),
                   _Item(Icons.support_agent_rounded, const Color(0xFF3B82F6),
                       'Liên hệ hỗ trợ', 'Hotline, Zalo, email, địa chỉ quán',
                       () => go(const ContactScreen())),

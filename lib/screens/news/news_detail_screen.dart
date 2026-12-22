@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/news.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/news_image.dart';
+import '../../widgets/store_actions.dart';
 
 class NewsDetailScreen extends StatelessWidget {
   final NewsModel news;
@@ -23,8 +24,8 @@ class NewsDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StageScaffold(
-      title: 'Sự kiện',
-      tint: const Color(0xFFFF8A1F),
+      title: news.isAbout ? 'Về Mọng Fruits' : 'Sự kiện',
+      tint: news.isAbout ? const Color(0xFFE0607A) : const Color(0xFFFF8A1F),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -43,8 +44,8 @@ class NewsDetailScreen extends StatelessWidget {
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                         height: 1.3)),
-                const SizedBox(height: 10),
-                Row(
+                if (!news.isAbout) const SizedBox(height: 10),
+                if (!news.isAbout) Row(
                   children: [
                     Icon(Icons.calendar_today_rounded,
                         size: 13, color: AppColors.textMuted),
@@ -69,6 +70,10 @@ class NewsDetailScreen extends StatelessWidget {
                           fontSize: 15,
                           height: 1.55,
                           color: AppColors.textDark)),
+                if (news.isAbout) ...[
+                  const SizedBox(height: 24),
+                  const StoreActions(),
+                ],
               ],
             ),
           ),

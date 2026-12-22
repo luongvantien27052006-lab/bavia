@@ -15,10 +15,11 @@ import '../models/paginated.dart';
 class NewsRepository {
   final ApiClient _api = ApiClient.I;
 
-  Future<Paginated<NewsModel>> fetchNews({int limit = 20, int offset = 0}) async {
+  Future<Paginated<NewsModel>> fetchNews(
+      {int limit = 20, int offset = 0, String kind = 'NEWS'}) async {
     final data = await _api.get(
       '/news',
-      query: {'limit': limit, 'offset': offset},
+      query: {'limit': limit, 'offset': offset, 'kind': kind},
       skipAuth: true, // endpoint công khai
     );
     return Paginated<NewsModel>.fromJson(

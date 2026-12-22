@@ -21,23 +21,26 @@ import '../../widgets/news_image.dart';
 import 'news_detail_screen.dart';
 
 class NewsListScreen extends ConsumerWidget {
-  const NewsListScreen({super.key});
+  /// true = danh sách bài giới thiệu quán, false = sự kiện/tin tức.
+  final bool about;
+  const NewsListScreen({super.key, this.about = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(newsListProvider);
+    final provider = about ? aboutListProvider : newsListProvider;
+    final async = ref.watch(provider);
     return StageScaffold(
-      title: 'Sự kiện',
-      tint: const Color(0xFFFF8A1F),
+      title: about ? 'Về Mọng Fruits' : 'Sự kiện',
+      tint: about ? const Color(0xFFE0607A) : const Color(0xFFFF8A1F),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(newsListProvider),
+        onRefresh: () async => ref.invalidate(provider),
         child: async.when(
           loading: () => const ShimmerList(height: 200),
           error: (e, _) => ListView(
             children: [
               const SizedBox(height: 120),
               Center(
-                child: Text('Không tải được sự kiện: $e',
+                child: Text('Không tải được nội dung: $e',
                     style: TextStyle(color: AppColors.textMuted)),
               ),
             ],
@@ -55,13 +58,13 @@ class NewsListScreen extends ConsumerWidget {
                         shape: BoxShape.circle,
                         color: AppColors.coffee.withOpacity(0.12),
                       ),
-                      child: Icon(Icons.celebration_rounded,
+                      child: Icon(about ? Icons.storefront_rounded : Icons.celebration_rounded,
                           size: 44, color: AppColors.coffee),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Center(
-                    child: Text('Chưa có sự kiện nào',
+                    child: Text(about ? 'Chưa có bài giới thiệu' : 'Chưa có sự kiện nào',
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -124,8 +127,8 @@ class NewsListScreen extends ConsumerWidget {
                             fontSize: 13,
                             height: 1.35)),
                   ],
-                  const SizedBox(height: 10),
-                  Row(
+                  if (!n.isAbout) const SizedBox(height: 10),
+                  if (!n.isAbout) Row(
                     children: [
                       Icon(Icons.calendar_today_rounded,
                           size: 11, color: AppColors.textMuted),

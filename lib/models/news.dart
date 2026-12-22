@@ -13,6 +13,9 @@ import 'json_x.dart';
 
 class NewsModel {
   final String id;
+
+  /// 'NEWS' = sự kiện/tin tức, 'ABOUT' = bài giới thiệu quán.
+  final String kind;
   final String title;
   final String? summary;
   final String content;
@@ -22,6 +25,7 @@ class NewsModel {
 
   const NewsModel({
     required this.id,
+    this.kind = 'NEWS',
     required this.title,
     required this.summary,
     required this.content,
@@ -33,6 +37,7 @@ class NewsModel {
   factory NewsModel.fromJson(Map<String, dynamic> json) {
     return NewsModel(
       id: JsonX.str(json, ['id']),
+      kind: JsonX.strOrNull(json, ['kind']) ?? 'NEWS',
       title: JsonX.str(json, ['title']),
       summary: JsonX.strOrNull(json, ['summary']),
       content: JsonX.str(json, ['content']),
@@ -43,6 +48,8 @@ class NewsModel {
           json, ['published_at', 'publishedAt', 'created_at', 'createdAt']),
     );
   }
+
+  bool get isAbout => kind == 'ABOUT';
 
   bool get hasImage => imageUrl != null && imageUrl!.isNotEmpty;
 }
