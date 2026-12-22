@@ -109,8 +109,7 @@ class ContactScreen extends StatelessWidget {
             color: AppColors.coffee,
             title: 'Địa chỉ quán',
             value: address,
-            onTap: () => _open(
-                'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}'),
+            onTap: () => _open(StoreInfo.mapsUrl),
           ),
 
           const SizedBox(height: 12),

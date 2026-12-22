@@ -9,6 +9,7 @@ import '../../widgets/star_rating.dart';
 import '../../widgets/product_review_tile.dart';
 import '../../widgets/drink_tint.dart';
 import '../../widgets/menu_image.dart';
+import '../../widgets/glass_panel.dart';
 import '../../widgets/stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -567,55 +568,89 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     );
   }
 
+  // ─── Thẻ trạng thái kính (Liquid Glass trên iPhone, Soft Glass Android) ──
+
   Widget _statusHeader(OrderModel order) {
     final c = order.status.color;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [c, Color.lerp(c, Colors.black, 0.24)!],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // Hai đốm "cực quang" màu trạng thái nằm SAU tấm kính -> kính có màu
+        // để khúc xạ; đổi trạng thái thì đốm đổi màu mượt.
+        Positioned(
+          left: -18,
+          top: -14,
+          child: _AuroraBlob(color: c, size: 150),
         ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-              color: c.withOpacity(0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 8)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(order.status.icon, color: Colors.white, size: 24),
-              const SizedBox(width: 8),
-              Text(order.status.label,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800)),
-            ],
+        Positioned(
+          right: -10,
+          bottom: -22,
+          child: _AuroraBlob(
+              color: Color.lerp(c, const Color(0xFFF7A928), 0.45)!, size: 120),
+        ),
+        GlassPanel(
+          tint: c,
+          radius: 28,
+          padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 520),
+            switchInCurve: Curves.easeOutBack,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                        begin: const Offset(0, 0.25), end: Offset.zero)
+                    .animate(anim),
+                child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.92, end: 1).animate(anim),
+                    child: child),
+              ),
+            ),
+            child: Row(
+              key: ValueKey(order.status),
+              children: [
+                _PulseHalo(
+                  color: c,
+                  active: _stageOf(order.status) >= 0 &&
+                      order.status != OrderStatus.delivered,
+                  child: GlassOrb(icon: order.status.icon, color: c, size: 56),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ĐƠN #${order.id.substring(0, 8).toUpperCase()}',
+                          style: TextStyle(
+                              color: St.fg(0.6),
+                              fontSize: 11.5,
+                              letterSpacing: 1.2,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(order.status.label,
+                          style: TextStyle(
+                              color: St.fg(),
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(Formatters.dateTime(order.createdAt),
+                          style: TextStyle(color: St.fg(0.6), fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Text('Mã đơn #${order.id.substring(0, 8).toUpperCase()}',
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.9), fontSize: 13)),
-          const SizedBox(height: 2),
-          Text(Formatters.dateTime(order.createdAt),
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.75), fontSize: 12)),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   // ─── Thanh tiến trình theo dõi đơn ───────────────────────────────────
 
   /// Quy ước "chặng": pending=0, confirmed=1, in_progress=2, ready=3,
-  /// delivered=4; cancelled/refunded/unknown=-1.
+  /// delivering=4, delivered=5; cancelled/refunded/unknown=-1.
   int _stageOf(OrderStatus s) {
     switch (s) {
       case OrderStatus.pending:
@@ -635,166 +670,180 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
   }
 
+  static const _trackSteps = <(OrderStatus, String)>[
+    (OrderStatus.confirmed, 'Đã nhận'),
+    (OrderStatus.inProgress, 'Đang pha'),
+    (OrderStatus.ready, 'Sẵn sàng'),
+    (OrderStatus.delivering, 'Đang giao'),
+    (OrderStatus.delivered, 'Xong'),
+  ];
+
   Widget _statusTracker(OrderModel order) {
-    // Đơn huỷ / hoàn tiền: băng riêng, không hiện tiến trình.
+    // Đơn huỷ / hoàn tiền: tấm kính đỏ, không hiện tiến trình.
     if (order.status == OrderStatus.cancelled ||
         order.status == OrderStatus.refunded) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.delivery.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.delivery.withOpacity(0.4)),
-        ),
+      final c = order.status.color;
+      return GlassPanel(
+        tint: c,
+        radius: 22,
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            const Icon(Icons.cancel_rounded, color: AppColors.delivery),
-            const SizedBox(width: 10),
-            Text(order.status.label,
-                style: const TextStyle(
-                    color: AppColors.delivery, fontWeight: FontWeight.w800)),
+            GlassOrb(icon: order.status.icon, color: c, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                order.status == OrderStatus.refunded
+                    ? 'Đơn đã được hoàn tiền'
+                    : 'Đơn đã huỷ — liên hệ quán nếu cần hỗ trợ',
+                style: TextStyle(color: St.fg(0.85), fontWeight: FontWeight.w700),
+              ),
+            ),
           ],
         ),
       );
     }
 
     final stage = _stageOf(order.status);
-    final steps = <({String label, IconData icon})>[
-      (label: 'Đã xác nhận', icon: Icons.receipt_long_rounded),
-      (label: 'Đang pha chế', icon: Icons.local_cafe_rounded),
-      (label: 'Sẵn sàng', icon: Icons.shopping_bag_rounded),
-      (label: 'Đang giao', icon: Icons.delivery_dining_rounded),
-      (label: 'Hoàn thành', icon: Icons.check_circle_rounded),
-    ];
+    final accent = order.status.color;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: St.fill(0.07),
-          border: Border.all(color: St.line(0.10)),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return GlassPanel(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Thanh tiến trình ngang tổng quan.
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(
-                  begin: 0, end: (stage / 5).clamp(0.0, 1.0).toDouble()),
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.easeOut,
-              builder: (context, v, _) => LinearProgressIndicator(
-                value: v,
-                minHeight: 8,
-                backgroundColor: AppColors.dark
-                    ? Colors.white.withOpacity(0.10)
-                    : Colors.black.withOpacity(0.06),
-                valueColor:
-                    const AlwaysStoppedAnimation(AppColors.coffee),
-              ),
-            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: stage == 0
+                ? Padding(
+                    key: const ValueKey('wait'),
+                    padding: const EdgeInsets.only(bottom: 14, left: 4),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: accent),
+                        ),
+                        const SizedBox(width: 10),
+                        Text('Đang chờ quán xác nhận…',
+                            style: TextStyle(
+                                color: St.fg(0.7), fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('none')),
           ),
-          const SizedBox(height: 16),
-          if (stage == 0) ...[
-            Row(
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: AppColors.coffee),
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text('Đang chờ quán xác nhận…',
-                      style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontWeight: FontWeight.w600)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-          for (int i = 0; i < steps.length; i++)
-            _trackerStep(
-              label: steps[i].label,
-              icon: steps[i].icon,
-              stepStage: i + 1,
-              currentStage: stage,
-              isLast: i == steps.length - 1,
-            ),
+          LayoutBuilder(builder: (context, box) {
+            const orb = 38.0;
+            final n = _trackSteps.length;
+            final gap = (box.maxWidth - orb) / (n - 1);
+            // Vị trí "giọt chất lỏng" chạy dọc rãnh: tới orb đang ở.
+            final fill = stage <= 1 ? 0.0 : ((stage - 1) / (n - 1)).clamp(0.0, 1.0);
+            return SizedBox(
+              height: orb + 24,
+              child: Stack(
+                children: [
+                  // Rãnh kính
+                  Positioned(
+                    left: orb / 2,
+                    right: orb / 2,
+                    top: orb / 2 - 3,
+                    child: Container(
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: St.fill(0.10),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(color: St.line(0.10), width: 0.5),
+                      ),
+                    ),
+                  ),
+                  // Chất lỏng chảy tới chặng hiện tại
+                  Positioned(
+                    left: orb / 2,
+                    top: orb / 2 - 3,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: fill),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeInOutCubic,
+                      builder: (_, v, __) => Container(
+                        width: (box.maxWidth - orb) * v,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(3),
+                          gradient: LinearGradient(colors: [
+                            AppColors.success,
+                            accent,
+                          ]),
+                          boxShadow: [
+                            BoxShadow(
+                                color: accent.withValues(alpha: 0.5),
+                                blurRadius: 8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  for (var i = 0; i < n; i++)
+                    Positioned(
+                      left: gap * i,
+                      top: 0,
+                      width: orb,
+                      child: _trackerNode(i + 1, stage, orb),
+                    ),
+                  for (var i = 0; i < n; i++)
+                    Positioned(
+                      left: (gap * i + orb / 2 - 36)
+                          .clamp(0.0, box.maxWidth - 72)
+                          .toDouble(),
+                      width: 72,
+                      top: orb + 6,
+                      child: Text(
+                        _trackSteps[i].$2,
+                        textAlign: i == 0
+                            ? TextAlign.left
+                            : i == n - 1
+                                ? TextAlign.right
+                                : TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: stage == i + 1
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: stage >= i + 1 ? St.fg(0.9) : St.fg(0.4),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  Widget _trackerStep({
-    required String label,
-    required IconData icon,
-    required int stepStage,
-    required int currentStage,
-    required bool isLast,
-  }) {
-    final bool done =
+  Widget _trackerNode(int stepStage, int currentStage, double size) {
+    final st = _trackSteps[stepStage - 1].$1;
+    final isLast = stepStage == _trackSteps.length;
+    final done =
         currentStage > stepStage || (isLast && currentStage >= stepStage);
-    final bool current = !done && currentStage == stepStage;
-    final bool reached = currentStage >= stepStage;
-
-    final Color color = done
-        ? AppColors.success
-        : current
-            ? AppColors.coffee
-            : AppColors.textMuted.withOpacity(0.35);
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: reached ? color : Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: color, width: 2),
-                ),
-                child: Icon(
-                  done ? Icons.check_rounded : icon,
-                  size: 18,
-                  color: reached ? Colors.white : color,
-                ),
-              ),
-              if (!isLast)
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 2),
-                    color: currentStage > stepStage
-                        ? AppColors.success
-                        : AppColors.textMuted.withOpacity(0.2),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 14),
-          Padding(
-            padding: EdgeInsets.only(top: 8, bottom: isLast ? 0 : 18),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                color: reached ? AppColors.textDark : AppColors.textMuted,
-                fontSize: current ? 16 : 14,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final current = !done && currentStage == stepStage;
+    final reached = currentStage >= stepStage;
+    final color = done ? AppColors.success : st.color;
+    final orb = GlassOrb(
+      icon: done ? Icons.check_rounded : st.icon,
+      color: color,
+      size: size,
+      filled: reached,
+    );
+    return AnimatedScale(
+      scale: current ? 1.08 : 1,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutBack,
+      child: current ? _PulseHalo(color: color, active: true, child: orb) : orb,
     );
   }
 
@@ -949,6 +998,94 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                       : (bold ? AppColors.coffee : AppColors.textDark))),
         ],
       ),
+    );
+  }
+}
+
+/// Đốm màu mờ phía sau tấm kính, đổi màu mượt khi trạng thái đổi.
+class _AuroraBlob extends StatelessWidget {
+  final Color color;
+  final double size;
+  const _AuroraBlob({required this.color, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [
+            color.withValues(alpha: 0.55),
+            color.withValues(alpha: 0),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Vòng sáng "thở" quanh chặng đang diễn ra.
+class _PulseHalo extends StatefulWidget {
+  final Widget child;
+  final Color color;
+  final bool active;
+  const _PulseHalo(
+      {required this.child, required this.color, required this.active});
+
+  @override
+  State<_PulseHalo> createState() => _PulseHaloState();
+}
+
+class _PulseHaloState extends State<_PulseHalo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_PulseHalo old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_c.isAnimating) _c.repeat();
+    if (!widget.active && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active) return widget.child;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final t = Curves.easeOut.transform(_c.value);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: 0.45 * (1 - t)),
+                blurRadius: 4 + 10 * t,
+                spreadRadius: 10 * t,
+              ),
+            ],
+          ),
+          child: child,
+        );
+      },
     );
   }
 }

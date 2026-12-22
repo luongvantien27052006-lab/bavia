@@ -23,6 +23,18 @@ class StoreInfo {
 
   /// Địa chỉ quán — hiển thị ở màn Liên hệ và mục "Chuyển khoản QR" khi thanh toán.
   static const String address =
-      'Số 098, đường Thủy Nguyên, khu đô thị Ecopark, '
-      'Xuân Quan, Phụng Công, Hưng Yên';
+      '06 Grand Marina, Thủy Nguyên, khu đô thị Ecopark, '
+      'Văn Giang, Hưng Yên';
+
+  /// Toạ độ quán (Goong: 6 Grand Marina, Ecopark) — dùng cho bản đồ/chỉ đường.
+  /// Phí ship tính trên server theo STORE_LAT/STORE_LNG trong mong-vps/env/app.env.
+  static const double lat = 20.951290;
+  static const double lng = 105.940275;
+
+  /// Giờ mở cửa, vd '7:00 – 22:30 hằng ngày'. Để '' thì màn Giới thiệu tự ẩn dòng này.
+  static const String openingHours = '';
+
+  /// Link mở bản đồ chỉ đường tới quán (theo toạ độ, chính xác hơn tìm theo chữ).
+  static String get mapsUrl =>
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
 }

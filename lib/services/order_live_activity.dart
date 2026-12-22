@@ -60,11 +60,34 @@ const _steps = <String, _Step>{
 const _active = {'PENDING', 'CONFIRMED', 'IN_PROGRESS', 'READY', 'DELIVERING'};
 const _terminal = {'DELIVERED', 'CANCELLED'};
 
-const _brand = Color(0xFFD9653B);
+const _brand = Color(0xFFE0607A);
 const _ok = Color(0xFF2E9E5B);
 const _bad = Color(0xFFD64545);
-const _ink = Color(0xFF3A2A24); // chữ trên nền kem (màn khoá)
-const _cream = Color(0xFFFFF8F1);
+
+// Bảng màu "Liquid Glass" — khớp bộ icon kính assets/live/*.png.
+const _tone = <String, Color>{
+  'PENDING': Color(0xFFF7A928),
+  'CONFIRMED': Color(0xFF5B9BFF),
+  'IN_PROGRESS': Color(0xFFFF7A95),
+  'READY': Color(0xFF9BD14A),
+  'DELIVERING': Color(0xFFFF8A57),
+  'DELIVERED': Color(0xFF3FCB7E),
+  'CANCELLED': Color(0xFFFF6B6B),
+};
+const _glassTint = Color(0x8C3A1424); // tím mận trong suốt ~55% -> lộ kính hệ thống
+const _glassFill = Color(0x1FFFFFFF); // lòng viên kính
+const _glassLine = Color(0x40FFFFFF); // viền / rãnh kính
+const _glassText = Color(0x73FFFFFF); // chữ chặng chưa tới
+
+const _stageNames = ['Nhận', 'Pha', 'Sẵn sàng', 'Giao', 'Xong'];
+const _stageIndex = <String, int>{
+  'PENDING': -1,
+  'CONFIRMED': 0,
+  'IN_PROGRESS': 1,
+  'READY': 2,
+  'DELIVERING': 3,
+  'DELIVERED': 4,
+};
 
 class OrderLiveActivity {
   OrderLiveActivity._();
@@ -117,61 +140,114 @@ class OrderLiveActivity {
   /// [preload] = kèm (vô hình) mọi icon trạng thái để app chép sẵn vào App
   /// Group ngay lần đầu -> các trạng thái server đẩy về sau (lúc app đã đóng)
   /// vẫn có icon. Chỉ dùng cho show/update từ app, không gửi lên server.
+  ///
+  /// Giao diện "Liquid Glass": nền màn khoá là lớp tím mận TRONG SUỐT nên iOS
+  /// giữ vật liệu kính của hệ thống (iOS 26 = Liquid Glass) và làm mờ hình nền
+  /// phía sau; chữ trắng, các mảng thông tin là "viên kính" viền sáng.
   LiveActivityLayout _layout(String orderId, String status,
-      {bool preload = false}) {
+      {bool preload = false, bool compact = false}) {
     final s = _steps[status]!;
-    final color = status == 'CANCELLED'
-        ? _bad
-        : status == 'DELIVERED'
-            ? _ok
-            : _brand;
+    final color = _tone[status] ?? _brand;
     final showProgress = status != 'CANCELLED';
     final code = _code(orderId);
+    final pct = (s.progress * 100).round();
+    final stage = _stageIndex[status] ?? -1;
+
+    LANode ring(double size, double line, double font) => LA.circularProgress(
+          showProgress ? s.progress : 1,
+          size: size,
+          lineWidth: line,
+          tint: color,
+          trackColor: _glassLine,
+          center: LA.text(showProgress ? '$pct%' : '×',
+              size: font, weight: FontWeight.bold),
+        );
+
+    // Dải 5 chặng: đã qua = màu trạng thái, đang ở = trắng, chưa tới = kính mờ.
+    LANode steps() => LA.row([
+          for (var i = 0; i < _stageNames.length; i++)
+            LA.text(_stageNames[i],
+                size: 11,
+                weight: i == stage ? FontWeight.bold : FontWeight.w500,
+                color: i < stage
+                    ? color
+                    : i == stage
+                        ? null
+                        : _glassText),
+        ], distribution: LADistribution.spaceBetween);
 
     return LiveActivityLayout(
-      theme: const LATheme(background: _cream, tint: _brand),
-      // Dynamic Island (nền đen): huy hiệu màu + chữ màu trạng thái.
-      compactLeading: LA.asset(s.asset, width: 22, height: 22),
+      theme: const LATheme(
+          background: _glassTint, tint: _brand, foreground: Colors.white),
+      // Dynamic Island (nền đen): huy hiệu kính + chữ màu trạng thái.
+      compactLeading: LA.asset(s.asset, width: 24, height: 24, cornerRadius: 7),
       compactTrailing:
-          LA.text(s.short, size: 13, weight: FontWeight.w600, color: color),
-      minimal: LA.asset(s.asset, width: 22, height: 22),
-      expandedLeading: LA.padding(LA.asset(s.asset, width: 44, height: 44),
-          top: 4, left: 2),
-      expandedTrailing: LA.text('#$code', size: 13, color: Colors.white),
-      expandedCenter: LA.text('Mọng Fruits',
-          size: 14, weight: FontWeight.w600, color: Colors.white),
+          LA.text(s.short, size: 13, weight: FontWeight.w700, color: color),
+      minimal: LA.asset(s.asset, width: 22, height: 22, cornerRadius: 7),
+      expandedLeading: LA.padding(
+          LA.asset(s.asset, width: 52, height: 52, cornerRadius: 15),
+          top: 4,
+          left: 4),
+      expandedTrailing: LA.padding(ring(44, 4, 11), top: 4, right: 4),
+      expandedCenter:
+          LA.text('Mọng · #$code', size: 13, weight: FontWeight.w600, opacity: 0.75),
       expandedBottom: LA.column([
-        LA.text(s.label, size: 17, weight: FontWeight.bold, color: Colors.white),
-        if (showProgress) LA.progress(s.progress, tint: color),
+        LA.text(s.label, size: 18, weight: FontWeight.bold),
+        if (showProgress)
+          LA.progress(s.progress,
+              tint: color, trackColor: _glassLine, height: 6, cornerRadius: 3),
       ], spacing: 6),
-      // Màn khoá (nền kem): huy hiệu lớn bên trái, chữ nâu đậm.
+      // Màn khoá: huy hiệu kính + chữ trắng + vòng tiến trình, dưới là viên
+      // kính chứa dải chặng.
       lockScreen: LA.column([
         LA.row([
-          LA.asset(s.asset, width: 46, height: 46),
+          LA.asset(s.asset, width: 50, height: 50, cornerRadius: 15),
           LA.column([
-            LA.text('Mọng Fruits · Đơn #$code',
-                size: 12, weight: FontWeight.w600, color: _ink, opacity: 0.7),
-            LA.text(s.label,
-                size: 19, weight: FontWeight.bold, color: _ink, maxLines: 1),
-          ], spacing: 2),
+            LA.text('MỌNG FRUITS · #$code',
+                size: 11, weight: FontWeight.w700, opacity: 0.65),
+            LA.text(s.label, size: 20, weight: FontWeight.bold, maxLines: 1),
+            LA.text(s.sub, size: 12.5, opacity: 0.8, maxLines: 1),
+          ], spacing: 1),
           LA.spacer(),
+          ring(46, 5, 12),
           if (preload)
             LA.row([
               for (final i in _allIcons)
                 LA.asset(_iconAsset(i), width: 0.5, height: 0.5),
             ], spacing: 0),
         ], spacing: 12),
-        if (showProgress) LA.progress(s.progress, tint: color),
-        LA.text(s.sub, size: 13, color: _ink, opacity: 0.75),
-      ], spacing: 8),
+        if (showProgress)
+          LA.container(
+            background: _glassFill,
+            borderColor: _glassLine,
+            borderWidth: 1,
+            cornerRadius: 14,
+            padding: const LAInsets.symmetric(horizontal: 12, vertical: 8),
+            child: LA.column([
+              LA.progress(s.progress,
+                  tint: color, trackColor: _glassLine, height: 6,
+                  cornerRadius: 3),
+              if (!compact) steps(),
+            ], spacing: 6),
+          ),
+      ], spacing: 10),
     );
   }
 
   /// Layout sẵn cho mọi trạng thái (server dùng để cập nhật khi app đã đóng).
-  Map<String, String> _allPayloads(String orderId) => {
-        for (final st in _steps.keys)
-          st: jsonEncode(_layout(orderId, st).toJson()),
-      };
+  /// ActivityKit giới hạn 4 KB / content-state (server nhận tối đa 3800 byte):
+  /// layout nào quá cỡ thì bỏ dải chặng cho gọn.
+  Map<String, String> _allPayloads(String orderId) {
+    String enc(String st, {bool compact = false}) =>
+        jsonEncode(_layout(orderId, st, compact: compact).toJson());
+    return {
+      for (final st in _steps.keys)
+        st: () {
+          final full = enc(st);
+          return utf8.encode(full).length <= 3600 ? full : enc(st, compact: true);
+        }(),
+    };
+  }
 
   // ─────────────────────────── Đồng bộ ───────────────────────────
 
