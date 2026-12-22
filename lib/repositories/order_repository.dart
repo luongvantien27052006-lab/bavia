@@ -17,6 +17,7 @@ import '../core/network/api_client.dart';
 import '../models/order_model.dart';
 import '../models/paginated.dart';
 import '../models/product.dart';
+import '../models/promo_preview.dart';
 
 class OrderRepository {
   final ApiClient _api = ApiClient.I;
@@ -66,6 +67,27 @@ class OrderRepository {
       },
     );
     return PlaceOrderResult.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Khuyến mại đang áp cho giỏ (null = không có). Chỉ để hiển thị, server
+  /// tính lại khi tạo đơn.
+  Future<PromoPreview?> previewPromo(
+    List<({String productId, int quantity, List<ProductOption> options})> items,
+  ) async {
+    final data = await _api.post('/orders/promo-preview', data: {
+      'items': items
+          .map((i) => {
+                'product_id': i.productId,
+                'quantity': i.quantity,
+                if (i.options.isNotEmpty)
+                  'options': i.options.map((o) => o.toJson()).toList(),
+              })
+          .toList(),
+    });
+    final promo = data is Map ? data['promo'] : null;
+    if (promo is! Map) return null;
+    final p = PromoPreview.fromJson(Map<String, dynamic>.from(promo));
+    return p.discount > 0 ? p : null;
   }
 
   Future<Paginated<OrderModel>> fetchOrders({

@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/checkout_provider.dart';
 import '../../providers/voucher_wallet_provider.dart';
+import '../../models/promo_preview.dart';
 import '../../models/voucher_wallet.dart';
 import '../../utils/formatters.dart';
 
@@ -44,9 +45,7 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
     super.dispose();
   }
 
-  int _eff(VoucherWallet v, int subtotal) => v.isPercent
-      ? (subtotal * v.discountValue / 100).round()
-      : v.discountValue;
+  int _eff(VoucherWallet v, int subtotal) => v.estimate(subtotal);
 
   bool _eligible(VoucherWallet v, int subtotal) =>
       v.isUsable && subtotal >= v.minOrderValue;
@@ -75,6 +74,7 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
     final checkout = ref.watch(checkoutProvider);
     final subtotal = ref.watch(cartSubtotalProvider);
     final async = ref.watch(availableVouchersProvider);
+    final promo = ref.watch(cartPromoProvider).valueOrNull;
 
     return StageScaffold(
       title: 'Chọn voucher',
@@ -168,7 +168,9 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
               error: (e, _) => Center(
                   child: Text('Không tải được voucher',
                       style: TextStyle(color: AppColors.textMuted))),
-              data: (list) {
+              data: (all) {
+                // Mã chỉ dùng tại quầy không hiện khi đặt trên app.
+                final list = all.where((v) => v.usableInApp).toList();
                 if (list.isEmpty) {
                   return Center(
                       child: Text('Bạn chưa có voucher nào',
@@ -232,6 +234,7 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
                     ],
                     if (discount.isNotEmpty) ...[
                       _sectionLabel('Mã giảm giá'),
+                      if (promo != null) _promoNote(promo),
                       ...discount.map((v) => _card(v, subtotal,
                           isShipping: false, isBest: v.code == bestDiscCode)),
                     ],
@@ -296,6 +299,16 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
       ),
     );
   }
+
+  /// Đơn đang có khuyến mại: nhắc không cộng dồn với mã giảm giá.
+  Widget _promoNote(PromoPreview promo) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+        child: Text(
+            'Đơn đang được "${promo.label}" (−${Formatters.money(promo.discount)}). '
+            'Mã giảm giá không cộng dồn: đơn sẽ lấy ưu đãi giảm nhiều hơn.',
+            style: TextStyle(
+                fontSize: 12.5, height: 1.4, color: AppColors.textMuted)),
+      );
 
   Widget _sectionLabel(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),

@@ -15,6 +15,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/address_model.dart';
 import '../../models/order_model.dart';
+import '../../models/promo_preview.dart';
 import '../../providers/address_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/checkout_provider.dart';
@@ -45,6 +46,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Color _tint = DrinkTint.fallback;
 
   @override
+  void initState() {
+    super.initState();
+    // Hỏi lại khuyến mại mỗi lần mở màn (chương trình có thể vừa đổi ngày).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(cartPromoProvider);
+    });
+  }
+
+  @override
   void dispose() {
     _voucherController.dispose();
     super.dispose();
@@ -56,6 +66,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final subtotal = ref.watch(cartSubtotalProvider);
     final discount = ref.watch(checkoutDiscountProvider);
     final pointsDiscount = ref.watch(checkoutPointsDiscountProvider);
+    final promo = ref.watch(appliedPromoProvider);
     final placing = ref.watch(placeOrderControllerProvider).isLoading;
 
     // Phí giao hàng theo khoảng cách (hỏi backend). Chỉ áp dụng khi giao hàng.
@@ -183,12 +194,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             _bankNote(),
           ],
           _sectionTitle('Mã giảm giá'),
-          _voucherSection(checkout),
+          if (promo != null) ...[
+            _promoCard(promo, checkout),
+            const SizedBox(height: 8),
+          ],
+          _voucherSection(checkout, promo),
           _sectionTitle('Dùng điểm thưởng'),
-          _pointsSection(subtotal),
+          _pointsSection(subtotal, subtotal - itemDiscount),
           _sectionTitle('Chi tiết thanh toán'),
           _summaryCard(subtotal, itemDiscount, pointsDiscount, grandTotal,
-              shipFee, ship, checkout.isDelivery, shipDiscount),
+              shipFee, ship, checkout.isDelivery, shipDiscount,
+              promo?.label ?? 'Giảm voucher'),
         ],
       ),
       bottomBar: Container(
@@ -696,11 +712,51 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Widget _voucherSection(CheckoutState checkout) {
+  /// Khuyến mại đang áp cho đơn. Không cộng dồn với mã giảm giá món.
+  Widget _promoCard(PromoPreview promo, CheckoutState checkout) {
+    return StageGlass(
+      highlight: const Color(0xFFFF8A1F),
+      radius: 16,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.redeem_rounded, color: St.fg(), size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${promo.label} (${promo.cups} ly)',
+                    style: TextStyle(
+                        color: St.fg(), fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(
+                    checkout.hasVoucher
+                        ? 'Lợi hơn mã ${checkout.appliedCode} nên đơn dùng khuyến mại này. '
+                            'Mã của bạn được giữ lại cho lần sau.'
+                        : 'Đã tự áp dụng. Không cộng dồn với mã giảm giá, '
+                            'đơn sẽ lấy ưu đãi giảm nhiều hơn.',
+                    style: TextStyle(
+                        color: St.fg(0.7), fontSize: 12.5, height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text('−${Formatters.money(promo.discount)}',
+              style: const TextStyle(
+                  color: Color(0xFF4ADE80), fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+
+  Widget _voucherSection(CheckoutState checkout, PromoPreview? promo) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (checkout.hasVoucher)
+        // Khuyến mại lợi hơn thì mã không được dùng (thẻ ở trên đã giải thích).
+        if (checkout.hasVoucher && promo == null)
           _voucherChip(
             'Đã áp dụng ${checkout.appliedCode}'
             ' (−${Formatters.money(checkout.voucher!.discount)})',
@@ -756,7 +812,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   // ─── Dùng điểm ───────────────────────────────────────────────────────
-  Widget _pointsSection(int subtotal) {
+  Widget _pointsSection(int subtotal, int left) {
     final balanceAsync = ref.watch(loyaltyBalanceProvider);
     return balanceAsync.when(
       loading: () => _pointsCard(
@@ -776,8 +832,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             style: TextStyle(color: St.fg(0.6))),
       ),
       data: (balance) {
-        final maxPoints =
+        // Không vượt phần tiền món còn lại sau khuyến mại / voucher.
+        final byLeft = left <= 0 ? 0 : left ~/ LoyaltyConfig.pointValue;
+        final byOrder =
             LoyaltyConfig.maxRedeemablePoints(subtotal, balance.balance);
+        final maxPoints = byOrder < byLeft ? byOrder : byLeft;
 
         // Chưa có điểm hoặc đơn quá nhỏ để dùng → hiện trạng thái thông báo.
         if (balance.balance <= 0 || maxPoints <= 0) {
@@ -899,13 +958,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   // ─── Tổng kết ────────────────────────────────────────────────────────
   Widget _summaryCard(
       int subtotal, int discount, int pointsDiscount, int total,
-      int shipFee, dynamic ship, bool isDelivery, int shipDiscount) {
+      int shipFee, dynamic ship, bool isDelivery, int shipDiscount,
+      String discountLabel) {
     return StageGlass(
       radius: 18,
       child: Column(
         children: [
           _row('Tạm tính', subtotal),
-          if (discount > 0) _row('Giảm voucher', -discount),
+          if (discount > 0) _row(discountLabel, -discount),
           if (pointsDiscount > 0) _row('Giảm bằng điểm', -pointsDiscount),
           if (isDelivery) _shipRow(shipFee, ship),
           if (shipDiscount > 0) _row('Giảm phí ship', -shipDiscount),

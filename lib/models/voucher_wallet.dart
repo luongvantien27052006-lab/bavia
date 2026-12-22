@@ -14,11 +14,15 @@ class VoucherWallet {
   final String name;
   final String type; // PERCENTAGE / FIXED_AMOUNT
   final int discountValue;
+  final int maxDiscountAmount; // 0 = không giới hạn
   final int minOrderValue;
   final int perUserLimit;
   final int usedByMe;
   final int remainingForMe;
   final DateTime? endDate;
+
+  /// Nơi dùng: BOTH (app + quầy) / APP / POS (chỉ tại quầy).
+  final String channel;
 
   const VoucherWallet({
     required this.id,
@@ -31,6 +35,8 @@ class VoucherWallet {
     required this.usedByMe,
     required this.remainingForMe,
     required this.endDate,
+    this.maxDiscountAmount = 0,
+    this.channel = 'BOTH',
   });
 
   factory VoucherWallet.fromJson(Map<String, dynamic> json) {
@@ -45,7 +51,31 @@ class VoucherWallet {
       usedByMe: JsonX.intVal(json, ['usedByMe', 'used_by_me']),
       remainingForMe: JsonX.intVal(json, ['remainingForMe', 'remaining_for_me']),
       endDate: JsonX.dateTime(json, ['endDate', 'end_date']),
+      maxDiscountAmount: JsonX.intVal(
+          json, ['maxDiscountAmount', 'max_discount_amount']),
+      channel: JsonX.str(json, ['channel'], fallback: 'BOTH'),
     );
+  }
+
+  /// Dùng được khi đặt trên app.
+  bool get usableInApp => channel != 'POS';
+
+  /// Dùng được khi mua tại quầy (mã giảm phí ship thì không).
+  bool get usableAtStore => channel != 'APP' && type != 'SHIPPING';
+
+  String get channelLabel => !usableAtStore
+      ? 'Chỉ dùng trên app'
+      : usableInApp
+          ? 'Dùng trên app và tại quầy'
+          : 'Chỉ dùng tại quầy';
+
+  /// Mức giảm ước tính cho đơn (để sắp xếp / gợi ý mã tốt nhất).
+  int estimate(int subtotal) {
+    if (!isPercent) return discountValue;
+    final d = (subtotal * discountValue / 100).floor();
+    return maxDiscountAmount > 0 && d > maxDiscountAmount
+        ? maxDiscountAmount
+        : d;
   }
 
   bool get isPercent => type == 'PERCENTAGE';

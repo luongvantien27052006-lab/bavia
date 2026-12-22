@@ -10,7 +10,9 @@ import '../core/config/loyalty_config.dart';
 import '../core/network/api_exception.dart';
 import '../models/address_model.dart';
 import '../models/order_model.dart';
+import '../models/promo_preview.dart';
 import '../models/voucher_model.dart';
+import 'auth_provider.dart';
 import 'cart_provider.dart';
 import 'repository_providers.dart';
 
@@ -210,25 +212,63 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
 final checkoutProvider =
     NotifierProvider<CheckoutNotifier, CheckoutState>(CheckoutNotifier.new);
 
-/// Số tiền giảm từ voucher (0 nếu không có voucher).
+/// Khuyến mại đang áp cho giỏ (Mua 1 tặng 1 / Cốc thứ 2 9K). Null nếu không có,
+/// chưa đăng nhập hoặc không tải được (server vẫn tự áp khi tạo đơn).
+final cartPromoProvider = FutureProvider<PromoPreview?>((ref) async {
+  final cart = ref.watch(cartProvider);
+  final loggedIn = ref.watch(authProvider.select((a) => a.isAuthenticated));
+  if (cart.isEmpty || !loggedIn) return null;
+  // Gom các lần bấm +/- liên tiếp thành 1 lần hỏi server.
+  var stale = false;
+  ref.onDispose(() => stale = true);
+  await Future<void>.delayed(const Duration(milliseconds: 250));
+  if (stale) return null;
+  try {
+    return await ref.read(orderRepositoryProvider).previewPromo(cart
+        .map((i) =>
+            (productId: i.product.id, quantity: i.quantity, options: i.options))
+        .toList());
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Khuyến mại THỰC SỰ được dùng cho đơn. Khuyến mại và voucher giảm giá không
+/// cộng dồn: cái nào giảm nhiều hơn thì dùng (bằng nhau -> giữ lại voucher).
+/// Phải khớp OrdersService.create ở backend.
+final appliedPromoProvider = Provider<PromoPreview?>((ref) {
+  final async = ref.watch(cartPromoProvider);
+  final promo = async.isLoading ? null : async.valueOrNull;
+  if (promo == null) return null;
+  final co = ref.watch(checkoutProvider);
+  if (co.hasVoucher && co.voucher!.discount > promo.discount) return null;
+  return promo;
+});
+
+/// Số tiền giảm vào tiền món: khuyến mại hoặc voucher (lấy cái lợi hơn).
 final checkoutDiscountProvider = Provider<int>((ref) {
+  final promo = ref.watch(appliedPromoProvider);
+  if (promo != null) return promo.discount;
   final co = ref.watch(checkoutProvider);
   return co.hasVoucher ? co.voucher!.discount : 0;
 });
 
-/// Số tiền giảm từ điểm thưởng (ước tính phía client).
+/// Số tiền giảm từ điểm thưởng (ước tính phía client), không vượt phần tiền
+/// món còn lại sau khuyến mại / voucher.
 final checkoutPointsDiscountProvider = Provider<int>((ref) {
-  final pts = ref.watch(checkoutProvider).pointsToRedeem;
-  return LoyaltyConfig.pointsToValue(pts);
+  final value =
+      LoyaltyConfig.pointsToValue(ref.watch(checkoutProvider).pointsToRedeem);
+  final left =
+      ref.watch(cartSubtotalProvider) - ref.watch(checkoutDiscountProvider);
+  if (left <= 0) return 0;
+  if (value <= left) return value;
+  return LoyaltyConfig.pointsToValue(left ~/ LoyaltyConfig.pointValue);
 });
 
-/// Tổng phải trả = (tạm tính - giảm voucher) - giảm điểm. Không âm.
+/// Tổng phải trả (chưa gồm phí ship). Không âm.
 final checkoutTotalProvider = Provider<int>((ref) {
-  final subtotal = ref.watch(cartSubtotalProvider);
-  final co = ref.watch(checkoutProvider);
-  final base = co.hasVoucher ? co.voucher!.finalAmount : subtotal;
-  final pointsValue =
-      LoyaltyConfig.pointsToValue(co.pointsToRedeem);
-  final total = base - pointsValue;
+  final total = ref.watch(cartSubtotalProvider) -
+      ref.watch(checkoutDiscountProvider) -
+      ref.watch(checkoutPointsDiscountProvider);
   return total < 0 ? 0 : total;
 });

@@ -67,9 +67,7 @@ class _GroupVoucherSelectScreenState
 
   int get _subtotal => widget.groupSubtotal;
 
-  int _eff(VoucherWallet v) => v.isPercent
-      ? (_subtotal * v.discountValue / 100).round()
-      : v.discountValue;
+  int _eff(VoucherWallet v) => v.estimate(_subtotal);
 
   bool _eligible(VoucherWallet v) => v.isUsable && _subtotal >= v.minOrderValue;
 
@@ -170,7 +168,9 @@ class _GroupVoucherSelectScreenState
               error: (e, _) => Center(
                   child: Text('Không tải được voucher',
                       style: TextStyle(color: AppColors.textMuted))),
-              data: (list) {
+              data: (all) {
+                // Mã chỉ dùng tại quầy không hiện khi đặt trên app.
+                final list = all.where((v) => v.usableInApp).toList();
                 if (list.isEmpty) {
                   return Center(
                       child: Text('Bạn chưa có voucher nào',

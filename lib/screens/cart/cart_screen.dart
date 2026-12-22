@@ -37,6 +37,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final subtotal = ref.watch(cartSubtotalProvider);
     final discount = ref.watch(checkoutDiscountProvider);
     final total = ref.watch(checkoutTotalProvider);
+    final promo = ref.watch(appliedPromoProvider);
     final tint =
         cart.isNotEmpty ? DrinkTint.of(cart.first.product) : DrinkTint.fallback;
     final count = cart.fold<int>(0, (s, c) => s + c.quantity);
@@ -46,7 +47,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       subtitle: cart.isEmpty ? null : '$count món',
       tint: tint,
       body: cart.isEmpty ? _emptyView() : _content(cart),
-      bottomBar: cart.isEmpty ? null : _bottomBar(subtotal, discount, total, tint),
+      bottomBar: cart.isEmpty ? null : _bottomBar(
+              subtotal, discount, total, tint, promo?.label ?? 'Giảm giá'),
     );
   }
 
@@ -361,7 +363,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     );
   }
 
-  Widget _bottomBar(int subtotal, int discount, int total, Color tint) {
+  Widget _bottomBar(int subtotal, int discount, int total, Color tint,
+      String discountLabel) {
     final open = _storeOpen(ref);
     return Container(
       decoration: BoxDecoration(
@@ -384,7 +387,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _summaryRow('Tạm tính', subtotal),
-              if (discount > 0) _summaryRow('Giảm giá', -discount),
+              if (discount > 0) _summaryRow(discountLabel, -discount),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Divider(

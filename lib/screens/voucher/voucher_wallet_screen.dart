@@ -80,6 +80,10 @@ class _VoucherWalletScreenState extends ConsumerState<VoucherWalletScreen> {
               children: [
                 _segmented(usable.length, expired.length),
                 const SizedBox(height: 16),
+                if (!_showExpired && usable.any((v) => v.usableAtStore)) ...[
+                  _counterHint(),
+                  const SizedBox(height: 14),
+                ],
                 if (list.isEmpty)
                   _empty()
                 else
@@ -95,6 +99,25 @@ class _VoucherWalletScreenState extends ConsumerState<VoucherWalletScreen> {
       ),
     );
   }
+
+  /// Cách dùng voucher khi mua tại quầy.
+  Widget _counterHint() => StageGlass(
+        radius: 16,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.storefront_rounded, color: St.fg(), size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                  'Mua tại quầy: đọc số điện thoại cho thu ngân và chọn '
+                  'voucher muốn dùng.',
+                  style: TextStyle(
+                      color: St.fg(0.8), fontSize: 13, height: 1.4)),
+            ),
+          ],
+        ),
+      );
 
   Widget _segmented(int usable, int expired) {
     Widget seg(String label, int count, bool active, VoidCallback onTap) {
@@ -336,6 +359,11 @@ class _VoucherWalletScreenState extends ConsumerState<VoucherWalletScreen> {
                                 : 'Không thời hạn'),
                         _line(Icons.repeat_rounded,
                             'Còn ${v.remainingForMe}/${v.perUserLimit} lượt'),
+                        _line(
+                            v.usableAtStore
+                                ? Icons.storefront_rounded
+                                : Icons.phone_iphone_rounded,
+                            v.channelLabel),
                         const SizedBox(height: 8),
                         Row(
                           children: [
