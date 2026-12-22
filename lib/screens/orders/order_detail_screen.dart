@@ -302,6 +302,8 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           ),
           child: Column(
             children: [
+              if (order.shippingFee > 0)
+                _row('Phí giao hàng', Formatters.money(order.shippingFee)),
               if (order.discountAmount > 0)
                 _row('Giảm giá', '−${Formatters.money(order.discountAmount)}'),
               _row('Tổng tiền', Formatters.money(order.finalAmount),

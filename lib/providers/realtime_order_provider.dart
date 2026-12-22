@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/realtime/socket_service.dart';
 import '../models/order_model.dart';
 import 'auth_provider.dart';
+import 'loyalty_provider.dart';
 import 'order_provider.dart';
 
 /// Một lần cập nhật đơn realtime, để UI hiển thị thông báo.
@@ -70,6 +71,11 @@ class RealtimeOrderNotifier extends Notifier<OrderRealtimeEvent?> {
       final id = _orderId(data);
       final status = _status(data);
       _refresh(id);
+      if (status == 'DELIVERED') {
+        // Đơn hoàn thành -> server vừa cộng điểm: tải lại ví điểm.
+        ref.invalidate(loyaltyBalanceProvider);
+        ref.invalidate(loyaltyHistoryProvider);
+      }
       final label = status != null
           ? OrderStatus.fromApi(status).label
           : 'đã cập nhật';

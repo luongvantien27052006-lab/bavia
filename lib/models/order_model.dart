@@ -48,10 +48,12 @@ enum OrderStatus {
 }
 
 enum PaymentStatus {
+  pending('PENDING', 'Chưa thanh toán'),
   awaitingPayment('AWAITING_PAYMENT', 'Chờ thanh toán'),
   confirmed('CONFIRMED', 'Đã thanh toán'),
   paymentError('PAYMENT_ERROR', 'Lỗi thanh toán'),
   expired('EXPIRED', 'Hết hạn'),
+  refunded('REFUNDED', 'Đã hoàn tiền'),
   unknown('UNKNOWN', 'Không rõ');
 
   final String apiValue;
@@ -166,6 +168,7 @@ class OrderModel {
   final PaymentMethodType? paymentMethod;
   final int finalAmount;
   final int discountAmount;
+  final int shippingFee;
   final int pointsEarned;
   final String? voucherId;
   final List<OrderItem> items;
@@ -180,6 +183,7 @@ class OrderModel {
     required this.finalAmount,
     this.paymentMethod,
     this.discountAmount = 0,
+    this.shippingFee = 0,
     this.pointsEarned = 0,
     this.voucherId,
     this.items = const [],
@@ -207,6 +211,7 @@ class OrderModel {
       finalAmount: JsonX.intVal(json, ['final_amount', 'finalAmount']),
       discountAmount:
           JsonX.intVal(json, ['discount_amount', 'discountAmount']),
+      shippingFee: JsonX.intVal(json, ['shipping_fee', 'shippingFee']),
       pointsEarned: JsonX.intVal(json, ['points_earned', 'pointsEarned']),
       voucherId: JsonX.strOrNull(json, ['voucher_id', 'voucherId']),
       items: JsonX
