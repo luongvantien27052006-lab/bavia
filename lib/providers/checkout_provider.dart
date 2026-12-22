@@ -258,8 +258,9 @@ final checkoutDiscountProvider = Provider<int>((ref) {
 final checkoutPointsDiscountProvider = Provider<int>((ref) {
   final value =
       LoyaltyConfig.pointsToValue(ref.watch(checkoutProvider).pointsToRedeem);
-  final left =
-      ref.watch(cartSubtotalProvider) - ref.watch(checkoutDiscountProvider);
+  final int subtotal = ref.watch(cartSubtotalProvider);
+  final int discount = ref.watch(checkoutDiscountProvider);
+  final int left = subtotal - discount;
   if (left <= 0) return 0;
   if (value <= left) return value;
   return LoyaltyConfig.pointsToValue(left ~/ LoyaltyConfig.pointValue);
@@ -267,8 +268,10 @@ final checkoutPointsDiscountProvider = Provider<int>((ref) {
 
 /// Tổng phải trả (chưa gồm phí ship). Không âm.
 final checkoutTotalProvider = Provider<int>((ref) {
-  final total = ref.watch(cartSubtotalProvider) -
-      ref.watch(checkoutDiscountProvider) -
-      ref.watch(checkoutPointsDiscountProvider);
+  // Khai báo kiểu int rõ ràng: trừ thẳng các ref.watch sẽ bị suy ra kiểu num.
+  final int subtotal = ref.watch(cartSubtotalProvider);
+  final int discount = ref.watch(checkoutDiscountProvider);
+  final int points = ref.watch(checkoutPointsDiscountProvider);
+  final int total = subtotal - discount - points;
   return total < 0 ? 0 : total;
 });
