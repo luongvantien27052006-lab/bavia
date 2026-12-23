@@ -18,6 +18,7 @@ import '../../providers/store_provider.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/drink_tint.dart';
 import '../../widgets/menu_image.dart';
+import '../../widgets/promo_strip.dart';
 import '../../widgets/stage.dart';
 import '../auth/login_screen.dart';
 import '../checkout/checkout_screen.dart';
@@ -103,6 +104,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: _cartTile(item),
           ),
+        const CartPromoStrip(margin: EdgeInsets.only(top: 2, bottom: 12)),
         const SizedBox(height: 4),
         Row(
           children: [

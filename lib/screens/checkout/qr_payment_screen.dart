@@ -708,15 +708,28 @@ class _QrPaymentScreenState extends ConsumerState<QrPaymentScreen> {
   }
 
   Widget _amountCard(Color tint) {
+    final discount = widget.result.order.discountAmount;
     return StageGlass(
       highlight: tint,
       radius: 20,
       child: Row(
         children: [
-           Text('Số tiền',
-              style: TextStyle(
-                  color: St.fg(), fontWeight: FontWeight.w600)),
-          const Spacer(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Số tiền',
+                    style: TextStyle(
+                        color: St.fg(), fontWeight: FontWeight.w600)),
+                if (discount > 0)
+                  Text('Đã giảm ${Formatters.money(discount)}',
+                      style: const TextStyle(
+                          color: Color(0xFF4ADE80),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
           Text(Formatters.money(_payment.amount),
               style:  TextStyle(
                   color: St.fg(),

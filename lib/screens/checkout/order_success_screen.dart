@@ -123,6 +123,11 @@ class OrderSuccessScreen extends StatelessWidget {
             div(),
             _row('Giờ hẹn nhận', _scheduledLabel!),
           ],
+          if (order.discountAmount > 0) ...[
+            div(),
+            _row('Đã giảm', '−${Formatters.money(order.discountAmount)}',
+                highlight: true),
+          ],
           div(),
           _row('Tổng tiền', Formatters.money(order.finalAmount)),
           if (order.pointsEarned > 0) ...[

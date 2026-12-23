@@ -4,6 +4,8 @@
 // con số tạm tính/giảm/tổng. Voucher tự huỷ khi giỏ thay đổi (vì
 // validationToken được ký theo đúng giỏ tại thời điểm validate).
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/loyalty_config.dart';
@@ -12,7 +14,6 @@ import '../models/address_model.dart';
 import '../models/order_model.dart';
 import '../models/promo_preview.dart';
 import '../models/voucher_model.dart';
-import 'auth_provider.dart';
 import 'cart_provider.dart';
 import 'repository_providers.dart';
 
@@ -212,22 +213,37 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
 final checkoutProvider =
     NotifierProvider<CheckoutNotifier, CheckoutState>(CheckoutNotifier.new);
 
-/// Khuyến mại đang áp cho giỏ (Mua 1 tặng 1 / Cốc thứ 2 9K). Null nếu không có,
-/// chưa đăng nhập hoặc không tải được (server vẫn tự áp khi tạo đơn).
-final cartPromoProvider = FutureProvider<PromoPreview?>((ref) async {
+/// Khuyến mại cho giỏ hiện tại: mức giảm, hoặc còn thiếu gì để được giảm.
+/// Lỗi mạng -> trạng thái lỗi (server vẫn tự trừ khi tạo đơn).
+final cartPromoProvider = FutureProvider<PromoInfo?>((ref) async {
   final cart = ref.watch(cartProvider);
-  final loggedIn = ref.watch(authProvider.select((a) => a.isAuthenticated));
-  if (cart.isEmpty || !loggedIn) return null;
+  if (cart.isEmpty) return null;
   // Gom các lần bấm +/- liên tiếp thành 1 lần hỏi server.
   var stale = false;
   ref.onDispose(() => stale = true);
   await Future<void>.delayed(const Duration(milliseconds: 250));
   if (stale) return null;
+  return ref
+      .read(orderRepositoryProvider)
+      .fetchPromo([
+    for (final i in cart)
+      {
+        'product_id': i.product.id,
+        'quantity': i.quantity,
+        if (i.options.isNotEmpty)
+          'options': i.options.map((o) => o.toJson()).toList(),
+      },
+  ]).timeout(const Duration(seconds: 6));
+});
+
+/// Chương trình đang chạy (chú thích ở Thực đơn, trang món). Tự hỏi lại mỗi
+/// 10 phút để đúng khi chương trình bắt đầu / kết thúc lúc app đang mở.
+final promoCampaignProvider = FutureProvider<PromoCampaign?>((ref) async {
+  final timer = Timer(const Duration(minutes: 10), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
   try {
-    return await ref.read(orderRepositoryProvider).previewPromo(cart
-        .map((i) =>
-            (productId: i.product.id, quantity: i.quantity, options: i.options))
-        .toList());
+    final info = await ref.read(orderRepositoryProvider).fetchPromo(const []);
+    return info.campaign;
   } catch (_) {
     return null;
   }
@@ -238,7 +254,8 @@ final cartPromoProvider = FutureProvider<PromoPreview?>((ref) async {
 /// Phải khớp OrdersService.create ở backend.
 final appliedPromoProvider = Provider<PromoPreview?>((ref) {
   final async = ref.watch(cartPromoProvider);
-  final promo = async.isLoading ? null : async.valueOrNull;
+  final PromoPreview? promo =
+      async.isLoading || async.hasError ? null : async.valueOrNull?.promo;
   if (promo == null) return null;
   final co = ref.watch(checkoutProvider);
   if (co.hasVoucher && co.voucher!.discount > promo.discount) return null;

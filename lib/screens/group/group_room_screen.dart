@@ -14,8 +14,10 @@ import '../../core/realtime/socket_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/group_order.dart';
 import '../../models/order_model.dart';
+import '../../models/promo_preview.dart';
 import '../../providers/group_order_provider.dart';
 import '../../repositories/group_order_repository.dart';
+import '../../repositories/order_repository.dart';
 import '../../providers/address_provider.dart';
 import '../../utils/formatters.dart';
 import '../menu/menu_screen.dart';
@@ -776,6 +778,64 @@ class _GroupRoomScreenState extends ConsumerState<GroupRoomScreen> {
     }
   }
 
+  /// Hỏi server khuyến mại cho toàn bộ món trong phòng (lỗi -> null, server
+  /// vẫn tự trừ khi chốt đơn).
+  Future<PromoInfo?> _roomPromo(GroupOrder room) async {
+    final items = <Map<String, dynamic>>[
+      for (final p in room.participants)
+        for (final i in p.items)
+          {
+            'product_id': i.productId,
+            'quantity': i.quantity,
+            if (i.options.isNotEmpty)
+              'options': [
+                for (final o in i.options) {'id': '${o['id']}'},
+              ],
+          },
+    ];
+    if (items.isEmpty) return null;
+    try {
+      return await OrderRepository().fetchPromo(items);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Dòng khuyến mại trong bảng chốt đơn nhóm.
+  Widget _roomPromoNote(Future<PromoInfo?> future) =>
+      FutureBuilder<PromoInfo?>(
+        future: future,
+        builder: (_, snap) {
+          final promo = snap.data?.promo;
+          final hint = snap.data?.hint;
+          if (promo == null && hint == null) return const SizedBox.shrink();
+          final text = promo == null
+              ? '${snap.data?.campaign?.label ?? 'Khuyến mại'}: $hint'
+              : '${promo.label} (${promo.cups} ly): giảm '
+                  '${Formatters.money(promo.discount)}, tự trừ khi chốt đơn. '
+                  'Không cộng dồn với mã giảm giá, đơn lấy ưu đãi lợi hơn.';
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.redeem_rounded,
+                    size: 20, color: Color(0xFFFF8A1F)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(text,
+                      style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark)),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
   /// Hàng "Chọn voucher" trong bottom-sheet: mở trang chọn voucher nhóm
   /// (lọc theo tổng tiền phòng), cập nhật mã đã chọn.
   Widget _voucherRow(int subtotal, StateSetter setSheet) {
@@ -853,6 +913,7 @@ class _GroupRoomScreenState extends ConsumerState<GroupRoomScreen> {
       return;
     }
 
+    final promoFuture = _roomPromo(room);
     await showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
@@ -879,6 +940,7 @@ class _GroupRoomScreenState extends ConsumerState<GroupRoomScreen> {
                 Text('Giao đến: ${addr.detailedAddress}',
                     style: TextStyle(fontSize: 13, color: AppColors.textDark)),
               ],
+              _roomPromoNote(promoFuture),
               const SizedBox(height: 16),
               Text('Voucher (tuỳ chọn)',
                   style: TextStyle(
@@ -1029,6 +1091,7 @@ class _GroupRoomScreenState extends ConsumerState<GroupRoomScreen> {
       return;
     }
 
+    final promoFuture = _roomPromo(room);
     await showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
@@ -1057,6 +1120,7 @@ class _GroupRoomScreenState extends ConsumerState<GroupRoomScreen> {
               Text('Giao đến: ${addr.detailedAddress}',
                   style: TextStyle(fontSize: 13, color: AppColors.textDark)),
             ],
+            _roomPromoNote(promoFuture),
             const SizedBox(height: 14),
             Text('Voucher (tuỳ chọn)',
                 style: TextStyle(

@@ -20,6 +20,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/stage.dart';
 import '../../widgets/drink_tint.dart';
 import '../../widgets/product_image.dart';
+import '../../widgets/promo_strip.dart';
 import '../../widgets/review_showcase.dart';
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
@@ -261,6 +262,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           fontWeight: FontWeight.w800),
                     ),
                   ),
+                  PromoCampaignStrip(
+                      product: p, margin: const EdgeInsets.only(top: 12)),
                   if (p.description.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(p.description,

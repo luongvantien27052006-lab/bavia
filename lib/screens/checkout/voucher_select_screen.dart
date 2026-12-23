@@ -74,7 +74,7 @@ class _VoucherSelectScreenState extends ConsumerState<VoucherSelectScreen> {
     final checkout = ref.watch(checkoutProvider);
     final subtotal = ref.watch(cartSubtotalProvider);
     final async = ref.watch(availableVouchersProvider);
-    final promo = ref.watch(cartPromoProvider).valueOrNull;
+    final promo = ref.watch(cartPromoProvider).valueOrNull?.promo;
 
     return StageScaffold(
       title: 'Chọn voucher',

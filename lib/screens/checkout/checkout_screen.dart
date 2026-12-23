@@ -25,6 +25,7 @@ import '../../providers/shipping_provider.dart';
 import '../../providers/store_provider.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/drink_tint.dart';
+import '../../widgets/promo_strip.dart';
 import '../../widgets/stage.dart';
 import '../address/address_form_screen.dart';
 import 'order_success_screen.dart';
@@ -67,6 +68,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final discount = ref.watch(checkoutDiscountProvider);
     final pointsDiscount = ref.watch(checkoutPointsDiscountProvider);
     final promo = ref.watch(appliedPromoProvider);
+    final promoLoading = ref.watch(cartPromoProvider).isLoading;
     final placing = ref.watch(placeOrderControllerProvider).isLoading;
 
     // Phí giao hàng theo khoảng cách (hỏi backend). Chỉ áp dụng khi giao hàng.
@@ -148,7 +150,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final tint =
         cart.isNotEmpty ? DrinkTint.of(cart.first.product) : DrinkTint.fallback;
 
+    // Chờ tính xong khuyến mại để khách luôn thấy đúng số tiền trước khi đặt.
     final canPlace = !placing &&
+        !promoLoading &&
         isOpen &&
         !(checkout.isDelivery && checkout.deliveryAddress == null);
 
@@ -194,10 +198,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             _bankNote(),
           ],
           _sectionTitle('Mã giảm giá'),
-          if (promo != null) ...[
-            _promoCard(promo, checkout),
-            const SizedBox(height: 8),
-          ],
+          const CartPromoStrip(margin: EdgeInsets.only(bottom: 8)),
           _voucherSection(checkout, promo),
           _sectionTitle('Dùng điểm thưởng'),
           _pointsSection(subtotal, subtotal - itemDiscount),
@@ -233,6 +234,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             color: St.fg(),
                             fontSize: 20,
                             fontWeight: FontWeight.w800)),
+                    if (promoLoading)
+                      Text('Đang tính khuyến mại…',
+                          style: TextStyle(color: St.fg(0.6), fontSize: 11.5))
+                    else if (itemDiscount + pointsDiscount > 0)
+                      Text(
+                          'Đã giảm ${Formatters.money(itemDiscount + pointsDiscount)}',
+                          style: const TextStyle(
+                              color: Color(0xFF4ADE80),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700)),
                   ],
                 ),
                 const SizedBox(width: 14),
@@ -708,45 +719,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Khuyến mại đang áp cho đơn. Không cộng dồn với mã giảm giá món.
-  Widget _promoCard(PromoPreview promo, CheckoutState checkout) {
-    return StageGlass(
-      highlight: const Color(0xFFFF8A1F),
-      radius: 16,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.redeem_rounded, color: St.fg(), size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${promo.label} (${promo.cups} ly)',
-                    style: TextStyle(
-                        color: St.fg(), fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text(
-                    checkout.hasVoucher
-                        ? 'Lợi hơn mã ${checkout.appliedCode} nên đơn dùng khuyến mại này. '
-                            'Mã của bạn được giữ lại cho lần sau.'
-                        : 'Đã tự áp dụng. Không cộng dồn với mã giảm giá, '
-                            'đơn sẽ lấy ưu đãi giảm nhiều hơn.',
-                    style: TextStyle(
-                        color: St.fg(0.7), fontSize: 12.5, height: 1.4)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text('−${Formatters.money(promo.discount)}',
-              style: const TextStyle(
-                  color: Color(0xFF4ADE80), fontWeight: FontWeight.w800)),
-        ],
       ),
     );
   }

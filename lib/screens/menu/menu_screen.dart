@@ -21,6 +21,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/anim.dart';
 import '../../widgets/drink_tint.dart';
 import '../../widgets/menu_image.dart';
+import '../../widgets/promo_strip.dart';
 import '../../widgets/stage.dart';
 import '../group/group_room_screen.dart';
 import '../group/group_start_screen.dart';
@@ -214,7 +215,7 @@ class MenuScreen extends ConsumerWidget {
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, i) {
           if (i == 0) {
-            return Padding(
+            final title = Padding(
               padding: const EdgeInsets.fromLTRB(4, 2, 0, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -241,6 +242,17 @@ class MenuScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                // Chú thích khuyến mại ở "Tất cả món" và danh mục được áp dụng.
+                PromoCampaignStrip(
+                  category: header == kAllCategory ? null : header,
+                  margin: const EdgeInsets.only(top: 10),
+                ),
+              ],
             );
           }
           final p = list[i - 1];
