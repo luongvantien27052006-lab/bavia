@@ -50,6 +50,9 @@ class Product {
   final String name;
   final String description;
 
+  /// Dung tích / khẩu phần ('700ml'); null nếu quán không ghi.
+  final String? sizeLabel;
+
   /// Tên danh mục lấy thẳng từ POS (vd "Cafe", "Matcha", "Trà trái cây").
   /// Không ép vào enum cố định nữa — POS thêm danh mục nào, app có danh mục đó.
   final String category;
@@ -76,13 +79,16 @@ class Product {
     this.healthTags = const [],
     this.isSeasonal = false,
     this.createdAt,
+    this.sizeLabel,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    final size = JsonX.strOrNull(json, ['size_label', 'sizeLabel']);
     return Product(
       id: JsonX.str(json, ['id']),
       name: JsonX.str(json, ['name']),
-      description: JsonX.str(json, ['description']),
+      sizeLabel: size,
+      description: _stripSize(JsonX.str(json, ['description']), size),
       category: JsonX.str(json, ['category', 'categoryName']),
       price: JsonX.intVal(json, ['price']),
       imageUrl: JsonX.strOrNull(json, ['image_url', 'imageUrl']),
@@ -100,6 +106,14 @@ class Product {
       isSeasonal: JsonX.boolVal(json, ['is_seasonal', 'isSeasonal']),
       createdAt: JsonX.dateTime(json, ['created_at', 'createdAt']),
     );
+  }
+
+  /// Server ghép "700ml · " vào đầu mô tả cho bản app cũ; ở đây dung tích
+  /// hiện riêng nên cắt đi.
+  static String _stripSize(String description, String? size) {
+    if (size == null || !description.startsWith(size)) return description;
+    final rest = description.substring(size.length).trimLeft();
+    return rest.startsWith('·') ? rest.substring(1).trimLeft() : rest;
   }
 
   /// Tạm coi các món display_order nhỏ là "hot" cho mục "Món hot hôm nay".

@@ -442,7 +442,11 @@ class _ProductCard extends StatelessWidget {
     final tint = DrinkTint.of(p);
     return Semantics(
       button: true,
-      label: '${p.name}, ${Formatters.money(p.price)}',
+      label: [
+        p.name,
+        if (p.sizeLabel != null) p.sizeLabel!,
+        Formatters.money(p.price),
+      ].join(', '),
       child: StageGlass(
         onTap: onTap,
         radius: 22,
@@ -519,12 +523,25 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 6),
-                  Text(
-                    Formatters.money(p.price),
-                    style:  TextStyle(
-                      color: St.fg(),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                  Text.rich(
+                    TextSpan(
+                      text: Formatters.money(p.price),
+                      style: TextStyle(
+                        color: St.fg(),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      children: [
+                        if (p.sizeLabel != null)
+                          TextSpan(
+                            text: '  ·  ${p.sizeLabel}',
+                            style: TextStyle(
+                              color: St.fg(0.7),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

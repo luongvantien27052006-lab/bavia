@@ -286,6 +286,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         color: St.fg(),
                         fontSize: 15,
                         fontWeight: FontWeight.w700)),
+                if (p.sizeLabel != null) ...[
+                  const SizedBox(height: 2),
+                  Text(p.sizeLabel!,
+                      style: TextStyle(color: St.fg(0.65), fontSize: 12)),
+                ],
                 if (item.options.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(item.optionsLabel,

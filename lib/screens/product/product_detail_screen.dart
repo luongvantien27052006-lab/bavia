@@ -234,6 +234,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     runSpacing: 6,
                     children: [
                       StageChip(label: p.category, color: tint),
+                      if (p.sizeLabel != null)
+                        StageChip(
+                            label: 'Dung tích ${p.sizeLabel}',
+                            icon: Icons.local_drink_rounded),
                       if (p.isNew)
                         const StageChip(
                             label: 'MỚI', color: Color(0xFF4ADE80)),

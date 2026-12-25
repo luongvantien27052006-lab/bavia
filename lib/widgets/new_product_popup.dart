@@ -160,6 +160,14 @@ class _NewProductDialog extends StatelessWidget {
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 color: Color.lerp(tint, Colors.white, 0.4))),
+                        if (p.sizeLabel != null) ...[
+                          const SizedBox(width: 8),
+                          Text(p.sizeLabel!,
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: St.fg(0.65))),
+                        ],
                         const Spacer(),
                         Container(
                           padding: const EdgeInsets.symmetric(
